@@ -6,6 +6,17 @@ on:
     types: [published]
 
 jobs:
+  tag-stable:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          git tag -f stable "$GITHUB_SHA"
+          git push -f origin refs/tags/stable
+
   x86_64:
     uses: ./.github/workflows/_release-packages.yml
     secrets: inherit
