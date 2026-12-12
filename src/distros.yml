@@ -50,7 +50,7 @@ redhat: &redhat
   setup:
     - "dnf install -y --allowerasing rpmdevtools tar rsync %{build_dependencies}"
   setup_repo:
-    - "dnf install -y --allowerasing createrepo rpm-sign"
+    - "dnf install -y --allowerasing createrepo rpm-sign rpmdevtools"
   cleanup:
     - "dnf clean all"
   install_steps:
@@ -288,7 +288,7 @@ distros:
     image: "almalinux:10"
     <<: *redhat
     setup_repo:
-      - "dnf install -y --allowerasing createrepo rpm-sign gpg"
+      - "dnf install -y --allowerasing createrepo rpm-sign rpmdevtools gpg"
     image_info_url: "https://hub.docker.com/_/almalinux"
 
   - id: "rockylinux_8"
@@ -308,7 +308,7 @@ distros:
     image: "rockylinux/rockylinux:10"
     <<: *redhat
     setup_repo:
-      - "dnf install -y --allowerasing createrepo rpm-sign gpg"
+      - "dnf install -y --allowerasing createrepo rpm-sign rpmdevtools gpg"
     image_info_url: "https://hub.docker.com/r/rockylinux/rockylinux"
 
   - id: "arch"
