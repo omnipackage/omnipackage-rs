@@ -81,14 +81,16 @@ pacman: &pacman
   pacman:
     pkgbuild_template: ".omnipackage/PKGBUILD.liquid"
 
-# macOS: Homebrew formula installing a universal binary cross-compiled in a container.
+# macOS: Homebrew formula with a universal binary, cross-compiled in a Linux container
+# with the osxcross Open SDK (no Mac needed). Users need the Xcode Command Line Tools.
+# Only libSystem and the SDK's frameworks can be linked: vendor or statically link C dependencies, no Homebrew dylibs.
 # runtime_dependencies here are Homebrew formula names (rendered as depends_on).
-# Crates linking Apple frameworks (chrono, native-tls, ...) need a macOS SDK: the cargo-zigbuild image ships one.
 homebrew: &homebrew
   <<: *common
+  build_dependencies: ["curl", "xz-utils", "clang", "llvm"]
+  before_build_script: ".omnipackage/homebrew/install_toolchain.sh"
   homebrew:
-    image: "ghcr.io/rust-cross/cargo-zigbuild:0.21.4"
-    build_script: 'cargo zigbuild --release --target universal2-apple-darwin && tar -czf "$OMNIPACKAGE_OUTPUT_DIR/__INIT_PACKAGE_NAME__-$OMNIPACKAGE_VERSION-macos.tar.gz" -C target/universal2-apple-darwin/release __INIT_PACKAGE_NAME__'
+    build_script: ".omnipackage/homebrew/build.sh"
     formula_template: ".omnipackage/homebrew/formula.rb.liquid"
 
 builds:
@@ -216,6 +218,6 @@ builds:
     build_dependencies: ["curl", "gcc", "make"]
     before_build_script: ".omnipackage/install_rust.sh"
     <<: *rpm
-  # Uncomment to publish a Homebrew tap; the macOS binary is cross-compiled in homebrew.image on any host
+  # Uncomment to publish a Homebrew tap; macOS builds in a Linux container like the distros above
   # - distro: "macos"
   #   <<: *homebrew

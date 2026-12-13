@@ -56,10 +56,8 @@ pub struct PacmanConfig {
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct HomebrewConfig {
-    pub formula_template: Option<String>,
-    pub cask_template: Option<String>,
-    pub build_script: Option<String>,
-    pub image: Option<String>,
+    pub formula_template: String,
+    pub build_script: String,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -435,6 +433,14 @@ mod tests {
         let template = crate::template::Template::from_file(path).unwrap();
         let output = template.render(vars).unwrap();
         assert_eq!(output, "Test hello true");
+    }
+
+    #[test]
+    fn test_homebrew_requires_build_script() {
+        let yaml = "distro: macos\npackage_name: a\nmaintainer: m\nhomepage: h\ndescription: d\nhomebrew:\n  formula_template: f.rb.liquid\n";
+        assert!(serde_saphyr::from_str::<Build>(yaml).is_err());
+        let build: Build = serde_saphyr::from_str(&format!("{yaml}  build_script: build.sh\n")).unwrap();
+        assert_eq!(build.homebrew.unwrap().build_script, "build.sh");
     }
 
     #[test]

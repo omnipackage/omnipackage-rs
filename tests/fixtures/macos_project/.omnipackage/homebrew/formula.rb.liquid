@@ -6,8 +6,7 @@ class {{ formula_class }} < Formula
   version "{{ version }}"
 
   def install
-    arch = Hardware::CPU.arm? ? "arm64" : "amd64"
-    bin.install "{{ package_name }}-darwin-#{arch}" => "{{ package_name }}"
+    bin.install "{{ package_name }}"
   end
 
   test do

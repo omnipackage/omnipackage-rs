@@ -1,10 +1,10 @@
-# Fixture for the `macos` (Homebrew) target. Driven by tests/e2e/macos.sh.
+# Fixture for the `macos` (Homebrew) target. Driven by tests/e2e/macos.sh, which copies in the Rust init template's homebrew/*.sh.
 
 version_extractors:
   - name: default
     provider: file
     file:
-      file: "version.go"
+      file: "Cargo.toml"
       regex: 'version = "(.+)"'
 
 common: &common
@@ -16,12 +16,13 @@ common: &common
 ignore_source_files:
   - .git
   - .DS_Store
-  - dist
+  - /target
 
 repositories:
   - name: "R2 test"
     provider: s3
-    gpg_private_key_base64: "unused-by-macos"
+    gpg_private_key_base64: "${GPG_KEY}"
+    retain_packages: 0
     <<: *common
     s3:
       bucket: repositories-test
@@ -35,20 +36,11 @@ repositories:
       cloudflare_zone_id: "${CLOUDFLARE_ZONE_ID}"
       cloudflare_api_token: "${CLOUDFLARE_API_TOKEN}"
 
-  - name: "Local test"
-    provider: localfs
-    gpg_private_key_base64: "unused-by-macos"
-    <<: *common
-    localfs:
-      path: "/tmp/omnipackage-macos-repo"
-
-homebrew: &homebrew
-  <<: *common
-  homebrew:
-    image: "golang:1.25"
-    build_script: 'for arch in arm64 amd64; do CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-s -w" -o dist/omnipackage-macos-hello-darwin-$arch || exit 1; done && tar -czf "$OMNIPACKAGE_OUTPUT_DIR/omnipackage-macos-hello-$OMNIPACKAGE_VERSION-macos.tar.gz" -C dist omnipackage-macos-hello-darwin-arm64 omnipackage-macos-hello-darwin-amd64'
-    formula_template: ".omnipackage/homebrew/formula.rb.liquid"
-
 builds:
   - distro: "macos"
-    <<: *homebrew
+    build_dependencies: ["curl", "xz-utils", "clang", "llvm"]
+    before_build_script: ".omnipackage/homebrew/install_toolchain.sh"
+    homebrew:
+      build_script: ".omnipackage/homebrew/build.sh"
+      formula_template: ".omnipackage/homebrew/formula.rb.liquid"
+    <<: *common

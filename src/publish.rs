@@ -1,4 +1,5 @@
 use crate::config::{Repository, RepositoryProvider, S3Config};
+use crate::distros::PackageType;
 use crate::logger::{Color, Logger, colorize};
 use crate::package::Package;
 use anyhow::{Context, Result};
@@ -139,7 +140,7 @@ impl Publish {
     fn update_install_page(&self) -> Result<InstallPageBadge, anyhow::Error> {
         let download_url = self.package_download_url()?;
 
-        let entry = repo_files::Repository::from([
+        let mut entry = repo_files::Repository::from([
             ("distro_id".to_string(), self.package.distro().id.clone()),
             ("distro_name".to_string(), self.package.distro().name.clone()),
             ("distro_family".to_string(), self.package.distro().family().to_string()),
@@ -149,6 +150,9 @@ impl Publish {
             ("package_type".to_string(), self.package.distro().package_type.to_string()),
             ("timestamp".to_string(), chrono::Utc::now().to_rfc3339()),
         ]);
+        if self.package.distro().package_type == PackageType::Homebrew {
+            entry.insert("install_as_root".to_string(), "false".to_string());
+        }
         let custom_template = self.custom_install_page.as_deref().map(std::fs::read_to_string).transpose()?;
 
         index::publish_entry(&self.config, entry, custom_template, Some(std::env::consts::ARCH))

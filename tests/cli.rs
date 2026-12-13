@@ -165,12 +165,19 @@ fn init_scaffolds_commented_macos_target() {
     fs::write(d.path().join("Cargo.toml"), "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n").unwrap();
     run_init(d.path(), "rust");
     let formula = fs::read_to_string(d.path().join(".omnipackage/homebrew/formula.rb.liquid")).unwrap();
-    assert!(formula.contains("bin.install \"demo\""), "{formula}");
+    assert!(formula.contains("sha256 \"{{ sha256 }}\""), "{formula}");
+    let build_script = d.path().join(".omnipackage/homebrew/build.sh");
+    assert!(fs::read_to_string(&build_script).unwrap().contains("release/demo"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        for script in [&build_script, &d.path().join(".omnipackage/homebrew/install_toolchain.sh")] {
+            assert!(fs::metadata(script).unwrap().permissions().mode() & 0o111 != 0, "{} is not executable", script.display());
+        }
+    }
 
     let config_path = d.path().join(".omnipackage/config.yml");
     let config = fs::read_to_string(&config_path).unwrap();
-    assert!(config.contains("image: \"ghcr.io/rust-cross/cargo-zigbuild:"), "{config}");
-    assert!(config.contains("--target universal2-apple-darwin"), "{config}");
     assert!(config.contains("  # - distro: \"macos\"\n  #   <<: *homebrew"), "{config}");
     fs::write(&config_path, config.replace("  # - distro: \"macos\"\n  #   <<: *homebrew", "  - distro: \"macos\"\n    <<: *homebrew")).unwrap();
 
@@ -179,19 +186,19 @@ fn init_scaffolds_commented_macos_target() {
         .args(["info", d.path().to_str().unwrap(), "--list-distros"])
         .assert()
         .success();
-    assert!(
-        String::from_utf8_lossy(&out.get_output().stdout).lines().any(|l| l == "macos"),
-        "a containerized macos build is listed on any host"
-    );
+    let listed = String::from_utf8_lossy(&out.get_output().stdout).lines().any(|l| l == "macos");
+    assert_eq!(listed, cfg!(target_os = "linux"));
 }
 
 #[test]
-fn macos_fixture_configs_parse() {
-    let host_only = if cfg!(target_os = "macos") { "macos" } else { "" };
-    for (fixture, expected) in [("tests/fixtures/macos_project", "macos"), ("tests/fixtures/macos_gui_project", host_only)] {
-        let out = Command::cargo_bin("omnipackage").unwrap().args(["info", fixture, "--list-distros"]).assert().success();
-        assert_eq!(String::from_utf8_lossy(&out.get_output().stdout).trim(), expected, "{fixture}");
-    }
+fn macos_fixture_config_parses() {
+    let out = Command::cargo_bin("omnipackage")
+        .unwrap()
+        .args(["info", "tests/fixtures/macos_project", "--list-distros"])
+        .assert()
+        .success();
+    let expected = if cfg!(target_os = "linux") { "macos" } else { "" };
+    assert_eq!(String::from_utf8_lossy(&out.get_output().stdout).trim(), expected);
 }
 
 #[test]

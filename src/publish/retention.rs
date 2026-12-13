@@ -1,4 +1,5 @@
 use crate::config::{Repository, RepositoryProvider};
+use crate::distros::PackageType;
 use crate::package::Package;
 use anyhow::Result;
 use std::collections::HashSet;
@@ -11,7 +12,8 @@ pub struct RetentionStats {
 }
 
 pub fn prepopulate_with_retention(config: &Repository, package: &dyn Package) -> Result<Option<RetentionStats>> {
-    if config.retain_packages == 0 {
+    // a homebrew tap's git history must carry over between publishes
+    if config.retain_packages == 0 && package.distro().package_type != PackageType::Homebrew {
         return Ok(None);
     }
 
@@ -144,5 +146,51 @@ mod tests {
         assert_eq!(stats.kept, 1);
         assert_eq!(stats.removed, 2);
         assert!(sub.join("c.deb").exists());
+    }
+
+    fn localfs_repository(path: &Path, retain_packages: u32) -> Repository {
+        Repository {
+            name: "local".to_string(),
+            provider: RepositoryProvider::LocalFs,
+            localfs: Some(crate::config::LocalFsConfig {
+                path: path.to_string_lossy().into_owned(),
+            }),
+            s3: None,
+            gpg_private_key_base64: String::new(),
+            package_name: "hello".to_string(),
+            retain_packages,
+            rest: std::collections::HashMap::new(),
+        }
+    }
+
+    fn package(id: &str, build_dir: &Path) -> Box<dyn Package> {
+        let distros = crate::distros::Distros::get();
+        crate::package::make_package(
+            distros.by_id(id),
+            build_dir.join("src"),
+            crate::job_variables::JobVariables::new("1.0".to_string()),
+            build_dir.join(id),
+            None,
+            vec![],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn homebrew_keeps_its_tap_even_without_retention() {
+        let dir = tempfile::tempdir().unwrap();
+        let published = dir.path().join("repo/macos");
+        std::fs::create_dir_all(published.join("tap.git")).unwrap();
+        std::fs::write(published.join("tap.git/HEAD"), "ref: refs/heads/main\n").unwrap();
+        touch(&published.join("hello-0.9-macos.tar.gz"), 100);
+        let repository = localfs_repository(&dir.path().join("repo"), 0);
+
+        let macos = package("macos", dir.path());
+        let stats = prepopulate_with_retention(&repository, macos.as_ref()).unwrap().unwrap();
+        assert_eq!((stats.kept, stats.removed), (0, 1));
+        assert!(macos.repository_output_dir().join("tap.git/HEAD").exists());
+        assert!(!macos.repository_output_dir().join("hello-0.9-macos.tar.gz").exists());
+
+        assert!(prepopulate_with_retention(&repository, package("debian_13", dir.path()).as_ref()).unwrap().is_none());
     }
 }

@@ -104,38 +104,22 @@ Common failure modes:
 
 ## macOS (Homebrew) target
 
-`tests/e2e/macos.sh` is a separate manual test for the `macos` target. Run it on a Mac with Homebrew and podman or docker:
+`tests/e2e/macos.sh` is a separate manual test for the `macos` target. It builds and publishes on a Linux host with podman or docker, then drives a Mac over ssh. The Mac needs only Homebrew and the Xcode Command Line Tools:
 
 ```sh
-cargo build && sh tests/e2e/macos.sh
+cargo build && MAC_HOST=user@mac sh tests/e2e/macos.sh
 ```
 
-It uses the fixture `tests/fixtures/macos_project`, a Go hello world cross-compiled for darwin arm64 and amd64 in a `golang` container. The script:
-1. `release` 1.0.0.
-2. `build` 1.0.1 into a separate build dir.
-3. As an end user: `brew tap` and `brew install` 1.0.0. It asserts that the install did not pour a bottle, that the binary is not quarantined, and that it has a valid ad-hoc signature.
-4. `publish` 1.0.1, then `brew update && brew upgrade`, then `brew test`.
-5. Reinstalls through the generated `install.sh`.
+It uses the fixture `tests/fixtures/macos_project`: a Rust hello world that links CoreFoundation through `iana-time-zone`. The script copies in the Rust init template's `homebrew/install_toolchain.sh` and `homebrew/build.sh`, so the real templates are tested: a universal binary cross-compiled with the osxcross Open SDK. Then:
+1. `release` 1.0.0 to the `R2 test` repository, `build` 1.0.1 into a separate build dir.
+2. On the Mac: `brew tap` and `brew install` 1.0.0. Asserts no bottle was poured, no quarantine flag, a valid ad-hoc signature, both arm64 and x86_64 slices, and the output.
+3. `publish` 1.0.1, checks retention removed the 1.0.0 archive, then on the Mac `brew update && brew upgrade` and `brew test`.
+4. Reinstalls on the Mac through the generated `install.sh`.
 
 | Env var      | Default            | Notes |
 |--------------|--------------------|-------|
-| `REPOSITORY` | `R2 test`          | Or `Local test`, which writes to `/tmp/omnipackage-macos-repo` |
-| `ENV_FILE`   | `<repo>/.env`      | Must provide the `CLOUDFLARE_R2_*` vars for `R2 test` |
+| `MAC_HOST`   | required           | ssh destination of the Mac |
+| `ENV_FILE`   | `<repo>/.env`      | Must provide the `CLOUDFLARE_*` vars for `R2 test`; a throwaway GPG key is added |
 | `OMNIPACKAGE_BIN` | `target/debug/omnipackage` | |
 
 Remove the published files afterwards with `ruby scripts/clear_bucket.rb repositories-test macos-e2e`.
-
-## macOS cask mode (GUI app)
-
-`tests/e2e/macos_gui.sh` tests the `macos` target in cask mode. Run it on a Mac with Homebrew and the Xcode Command Line Tools:
-
-```sh
-cargo build && sh tests/e2e/macos_gui.sh
-```
-
-It uses the fixture `tests/fixtures/macos_gui_project`: a Swift/AppKit hello world that `build.sh` turns into a universal, ad-hoc signed `.dmg`. The script:
-1. `release` 1.0.0, then `brew install --cask` it as an end user, removes the quarantine flag, checks the version and that the app launches.
-2. `release` 1.0.1, then `brew update && brew upgrade --cask`, same checks.
-3. Reinstalls through `install.sh`, which runs the `xattr` step itself.
-
-Same env vars as the formula test. `Local test` writes to `/tmp/omnipackage-macos-gui-repo`. Clean up with `ruby scripts/clear_bucket.rb repositories-test macos-gui-e2e`.

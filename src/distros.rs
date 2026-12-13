@@ -9,6 +9,7 @@ pub enum PackageType {
     Rpm,
     Deb,
     Pacman,
+    Homebrew,
 }
 
 impl PackageType {
@@ -17,6 +18,7 @@ impl PackageType {
             PackageType::Rpm => "rpm",
             PackageType::Deb => "deb",
             PackageType::Pacman => "pkg.tar.zst",
+            PackageType::Homebrew => "tar.gz",
         }
     }
 }
@@ -27,6 +29,7 @@ impl std::fmt::Display for PackageType {
             PackageType::Rpm => write!(f, "rpm"),
             PackageType::Deb => write!(f, "deb"),
             PackageType::Pacman => write!(f, "pacman"),
+            PackageType::Homebrew => write!(f, "homebrew"),
         }
     }
 }
@@ -86,6 +89,9 @@ impl Distro {
         }
         if matches("arch") {
             return "Arch Linux";
+        }
+        if matches("macos") {
+            return "macOS";
         }
 
         "Other"
@@ -262,6 +268,7 @@ mod tests {
         assert_eq!(distro_with_id_name("mageia_9", "x").family(), "Mageia");
         assert_eq!(distro_with_id_name("arch", "Arch Linux").family(), "Arch Linux");
         assert_eq!(distro_with_id_name("manjaro", "Manjaro").family(), "Manjaro");
+        assert_eq!(distro_with_id_name("macos", "macOS (Homebrew)").family(), "macOS");
     }
 
     #[test]
@@ -280,6 +287,7 @@ mod tests {
         assert_eq!(PackageType::Rpm.extension(), "rpm");
         assert_eq!(PackageType::Deb.extension(), "deb");
         assert_eq!(PackageType::Pacman.extension(), "pkg.tar.zst");
+        assert_eq!(PackageType::Homebrew.extension(), "tar.gz");
     }
 
     #[test]
@@ -293,5 +301,14 @@ mod tests {
 
         let manjaro = distros.iter().find(|d| d.id == "manjaro").unwrap();
         assert_eq!(manjaro.package_type, PackageType::Pacman);
+    }
+
+    #[test]
+    fn test_macos_distro_is_homebrew() {
+        let macos = Distros::get().by_id("macos");
+        assert_eq!(macos.package_type, PackageType::Homebrew);
+        assert_eq!(macos.family(), "macOS");
+        assert!(!macos.setup_repo.is_empty());
+        assert!(macos.install_steps.iter().any(|s| s.contains("%{url}/tap.git")));
     }
 }

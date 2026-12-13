@@ -149,6 +149,16 @@ fn per_type(t: ProjectType) -> Vec<TemplateFile> {
                 content: include_str!("templates/rust/install_rust.sh"),
                 executable: true,
             },
+            TemplateFile {
+                dest: "homebrew/install_toolchain.sh",
+                content: include_str!("templates/rust/homebrew/install_toolchain.sh"),
+                executable: true,
+            },
+            TemplateFile {
+                dest: "homebrew/build.sh",
+                content: include_str!("templates/rust/homebrew/build.sh"),
+                executable: true,
+            },
         ],
         ProjectType::Go => vec![
             TemplateFile {

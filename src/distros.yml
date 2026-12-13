@@ -322,3 +322,20 @@ distros:
     image: "manjarolinux/base:latest"
     <<: *arch
     image_info_url: "https://hub.docker.com/r/manjarolinux/base"
+
+  - id: "macos"
+    name: "macOS (Homebrew)"
+    image: "debian:trixie"
+    package_type: "homebrew"
+    setup:
+      - "DEBIAN_FRONTEND=noninteractive apt-get update"
+      - "DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential ca-certificates rsync %{build_dependencies}"
+    setup_repo:
+      - "DEBIAN_FRONTEND=noninteractive apt-get update"
+      - "DEBIAN_FRONTEND=noninteractive apt-get -y install git"
+    cleanup:
+      - "DEBIAN_FRONTEND=noninteractive apt-get clean && rm -rf /var/lib/apt/lists/*"
+    install_steps:
+      - "brew tap omnipackage/%{package_name} %{url}/tap.git"
+      - "brew install omnipackage/%{package_name}/%{package_name}"
+    image_info_url: "https://hub.docker.com/_/debian"
